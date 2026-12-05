@@ -17,9 +17,22 @@
 {% if filter_id %}
 <div class="row justify-content-center">
     <div class="col-md-8 col-lg-6 col-sm-12">
-        <div class="collapse flight-filter" id="{{ filter_id }}">
-            <p>Placeholder</p>
-            <!-- Populated by <script> -->
+        <div class="collapse flight-filter" id="{{ filter_id }}"
+            data-table-id="{{ schedule_id }}"
+            data-chart-id="{{ chart_id }}">
+            <div class="row g-2 mb-2">
+                <div class="col-6">
+                    <button class="btn btn-outline-secondary w-100" type="button" data-company-action="select-all">
+                        Выбрать все
+                    </button>
+                </div>
+                <div class="col-6">
+                    <button class="btn btn-outline-secondary w-100" type="button" data-company-action="clear-all">
+                        Снять все
+                    </button>
+                </div>
+            </div>
+            <div class="flight-company-options" role="group" aria-label="Фильтр по компаниям"></div>
         </div>
     </div>
 </div>
@@ -102,20 +115,14 @@
 </div>
 
 <script>
-    // Filters
-    let companies = {{ companies|safe }};
-    for (let i = 0; i < companies.length; i++) {
-        const company = companies[i];
-        
-    }
-
     // Charts
     const hourLabels = Array.from({ length: 24 }, (_, hour) => `${String(hour).padStart(2, '0')}:00`);
+    const chartsById = new Map();
     document.querySelectorAll('canvas[data-chart-values]').forEach(canvas => {
         const values = JSON.parse(canvas.dataset.chartValues);
         const colors = JSON.parse(canvas.dataset.chartColors);
         const maxYScale = Math.max(...values) + 1;
-        new Chart(canvas.getContext('2d'), {
+        const chart = new Chart(canvas.getContext('2d'), {
             type: 'bar',
             data: {
                 labels: hourLabels,
@@ -146,6 +153,117 @@
                 }
             }
         });
+        chartsById.set(canvas.id, chart);
+    });
+
+    // Company filters
+    document.querySelectorAll('.flight-filter').forEach(filter => {
+        const tableContainer = document.getElementById(filter.dataset.tableId);
+        const table = tableContainer ? tableContainer.querySelector('table') : null;
+        const chart = chartsById.get(filter.dataset.chartId);
+        const options = filter.querySelector('.flight-company-options');
+        const selectAllButton = filter.querySelector('[data-company-action="select-all"]');
+        const clearAllButton = filter.querySelector('[data-company-action="clear-all"]');
+
+        if (!table || !chart || !options || !selectAllButton || !clearAllButton || !table.tBodies.length) {
+            throw new Error(`Could not initialize company filter "${filter.id}"`);
+        }
+
+        const companyCounts = new Map();
+        const flightRows = [];
+        const hourRows = new Map();
+
+        for (const row of table.tBodies[0].rows) {
+            if (row.cells.length === 1) {
+                const hourMatch = row.cells[0].textContent.trim().match(/^(\d{1,2}):00\s*-/);
+                if (!hourMatch) {
+                    throw new Error(`Invalid hour row in company filter "${filter.id}"`);
+                }
+                hourRows.set(Number(hourMatch[1]), row);
+                continue;
+            }
+
+            if (row.cells.length <= 2) {
+                throw new Error(`Invalid flight row in company filter "${filter.id}"`);
+            }
+
+            const timeMatch = row.cells[0].textContent.trim().match(/^([01]\d|2[0-3]):[0-5]\d$/);
+            if (!timeMatch) {
+                throw new Error(`Invalid flight time in company filter "${filter.id}"`);
+            }
+
+            const company = row.cells[2].textContent.trim();
+            const hour = Number(timeMatch[1]);
+            flightRows.push({ row, company, hour });
+            companyCounts.set(company, (companyCounts.get(company) || 0) + 1);
+        }
+
+        const sortedCompanies = Array.from(companyCounts.entries()).sort((first, second) =>
+            second[1] - first[1] || first[0].localeCompare(second[0], 'ru')
+        );
+        const checkboxes = [];
+
+        sortedCompanies.forEach(([company], index) => {
+            const wrapper = document.createElement('div');
+            wrapper.classList.add('form-check');
+
+            const checkbox = document.createElement('input');
+            checkbox.classList.add('form-check-input');
+            checkbox.type = 'checkbox';
+            checkbox.id = `${filter.id}-company-${index}`;
+            checkbox.value = company;
+            checkbox.checked = true;
+
+            const label = document.createElement('label');
+            label.classList.add('form-check-label');
+            label.htmlFor = checkbox.id;
+            label.textContent = company || '(без названия)';
+
+            wrapper.appendChild(checkbox);
+            wrapper.appendChild(label);
+            options.appendChild(wrapper);
+            checkboxes.push(checkbox);
+        });
+
+        const updateFilteredFlights = () => {
+            const selectedCompanies = new Set(
+                checkboxes.filter(checkbox => checkbox.checked).map(checkbox => checkbox.value)
+            );
+            const allCompaniesSelected = selectedCompanies.size === checkboxes.length;
+            const hourlyCounts = Array(24).fill(0);
+
+            flightRows.forEach(({ row, company, hour }) => {
+                const isVisible = selectedCompanies.has(company);
+                row.hidden = !isVisible;
+                if (isVisible) {
+                    hourlyCounts[hour] += 1;
+                }
+            });
+
+            hourRows.forEach((row, hour) => {
+                row.hidden = !allCompaniesSelected && hourlyCounts[hour] === 0;
+            });
+
+            chart.data.datasets[0].data = hourlyCounts;
+            chart.options.scales.y.max = Math.max(...hourlyCounts) + 1;
+            chart.update();
+        };
+
+        checkboxes.forEach(checkbox => {
+            checkbox.addEventListener('change', updateFilteredFlights);
+        });
+
+        const setAllCompaniesChecked = checked => {
+            checkboxes.forEach(checkbox => {
+                checkbox.checked = checked;
+            });
+            updateFilteredFlights();
+        };
+
+        selectAllButton.disabled = checkboxes.length === 0;
+        clearAllButton.disabled = checkboxes.length === 0;
+        selectAllButton.addEventListener('click', () => setAllCompaniesChecked(true));
+        clearAllButton.addEventListener('click', () => setAllCompaniesChecked(false));
     });
 </script>
 {% endblock %}
