@@ -1,4 +1,74 @@
 {% extends 'base.html' %}
+
+{% macro flight_section(title, chart_id, schedule_id, chart_values, chart_label, chart_colors, table_headers, table_content, filter_id=None, direction_column=-1) %}
+<div class="row justify-content-center">
+    <div class="col-md-8 col-lg-6 col-sm-12">
+        <div class="d-flex justify-content-between align-items-center">
+            <h2>{{ title }}</h2>
+            {% if filter_id %}
+            <button class="btn btn-outline-primary" type="button" data-bs-toggle="collapse" data-bs-target="#{{ filter_id }}">
+                <i class="bi bi-filter"></i>
+            </button>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+{% if filter_id %}
+<div class="row justify-content-center">
+    <div class="col-md-8 col-lg-6 col-sm-12">
+        <div class="collapse flight-filter" id="{{ filter_id }}">
+            <p>Placeholder</p>
+            <!-- Populated by <script> -->
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<div class="row justify-content-center">
+    <div class="col-md-8 col-lg-6 col-sm-12">
+        <canvas id="{{ chart_id }}" width="400" height="200"
+            data-chart-values="{{ chart_values|tojson|forceescape }}"
+            data-chart-label="{{ chart_label }}"
+            data-chart-colors="{{ chart_colors|tojson|forceescape }}"></canvas>
+    </div>
+</div>
+
+<div class="row justify-content-center">
+    <div class="d-grid col-md-8 col-lg-6 col-sm-12 text-center">
+        <button class="btn btn-outline-primary" type="button" data-bs-toggle="collapse" data-bs-target="#{{ schedule_id }}">
+            Посмотреть расписание
+        </button>
+
+        <div class="collapse" id="{{ schedule_id }}">
+            <table class="table table-hover">
+                <thead>
+                    <tr>
+                        {% for header in table_headers %}
+                        <th>{{ header }}</th>
+                        {% endfor %}
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for hour, hour_flights in table_content.items() %}
+                    <tr>
+                        <td colspan="{{ table_headers|length }}">{{ hour }}:00 - {{ hour + 1 }}:00</td>
+                    </tr>
+                    {% for flight in hour_flights %}
+                    <tr>
+                        {% for col in flight %}
+                        <td>{% if loop.index0 == direction_column %}{{ col.replace('True', 'Вылет').replace('False', 'Прилет') }}{% else %}{{ col }}{% endif %}</td>
+                        {% endfor %}
+                    </tr>
+                    {% endfor %}
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endmacro %}
+
 {% block content %}
 <div class="container-fluid">
 
@@ -8,277 +78,74 @@
         </div>
     </div>
 
-    <div class="row justify-content-center">
-        <div class="col-md-7 col-lg-5 col-sm-11">
-            <h2>Все рейсы</h2>
-        </div>
-        <div class="col-md-1 col-lg-1 col-sm-1">
-            <button class="btn btn-outline-primary" type="button" data-bs-toggle="collapse" data-bs-target="#filterAllList">
-                <i class="bi bi-filter"></i>
-            </button>
-        </div>
-    </div>
-
-    <div class="row justify-content-center">
-        <div class="col-md-8 col-lg-6 col-sm-12">
-            <div class="collapse" id="filterAllList">
-                <p>Placeholder</p>
-                <!-- Populated by <script> -->
-            </div>
-        </div>
-    </div>
-
-    <div class="row justify-content-center">
-        <div class="col-md-8 col-lg-6 col-sm-12">
-            <canvas id="allFlightsGraph" width="400" height="200">
-                <!-- Populated by <script> -->
-            </canvas>
-        </div>
-    </div>
-
-    <div class="row justify-content-center">
-        <div class="d-grid col-md-8 col-lg-6 col-sm-12 text-center">
-            <button class="btn btn-outline-primary" type="button" data-bs-toggle="collapse" data-bs-target="#scheduleAllContent">
-                Посмотреть расписание
-            </button>
-
-            <div class="collapse" id="scheduleAllContent">
-                <table class="table table-hover">
-                    <thead>
-                        <tr>
-                            <th>Время</th>
-                            <th>Номер рейса</th>
-                            <th>Компания</th>
-                            <th>Тип</th>
-                            <th>Судно</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {%for hour, hour_flights in table_content_all.items()%}
-                        <tr>
-                            <td colspan="5">{{ hour }}:00 - {{hour + 1}}:00</td>
-                        </tr>
-                        {%for flight in hour_flights%}
-                        <tr >
-                            {%for col in flight%}
-
-                            <td>{{col.replace('True', 'Вылет').replace('False', 'Прилет')}}</td>
-                            {%endfor%}
-                        </tr>
-                        {%endfor%}
-                        {%endfor%}
-                    </tbody>
-                </table>
-            </div>
-
-            </div>
-
-        </div>
-    </div>
-
-    <div class="row justify-content-center">
-        <div class="col-md-8 col-lg-6 col-sm-12">
-            <h2>Прилетающие рейсы</h2>
-            <canvas id="activityChart2" width="400" height="200"></canvas>
-        </div>
-    </div>
-
-    <div class="row justify-content-center">
-        <div class="d-grid col-md-8 col-lg-6 col-sm-12 text-center">
-            <button class="btn btn-outline-primary" type="button" data-bs-toggle="collapse" data-bs-target="#scheduleAriveContent">
-                Посмотреть расписание
-            </button>
-
-            <div class="collapse" id="scheduleAriveContent">
-                <table class="table table-hover">
-                    <thead>
-                        <tr>
-                            <th>Время</th>
-                            <th>Номер рейса</th>
-                            <th>Компания</th>
-                            <th>Судно</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {%for hour, hour_flights in table_content_arr.items()%}
-                        <tr>
-                            <td colspan="4">{{ hour }}:00 - {{hour + 1}}:00</td>
-                        </tr>
-                        {%for flight in hour_flights%}
-                        <tr>
-                            {%for col in flight%}
-                            <td>{{col}}</td>
-                            {%endfor%}
-                        </tr>
-                        {%endfor%}
-                        {%endfor%}
-                    </tbody>
-                </table>
-            </div>
-        </div>
-    </div>
-
-
-    <div class="row justify-content-center">
-        <div class="col-md-8 col-lg-6 col-sm-12">
-            <h2>Улетающие рейсы</h2>
-            <canvas id="activityChart3" width="400" height="200"></canvas>
-        </div>
-    </div>
-
-    <div class="row justify-content-center">
-        <div class="d-grid col-md-8 col-lg-6 col-sm-12 text-center">
-            <button class="btn btn-outline-primary" type="button" data-bs-toggle="collapse" data-bs-target="#scheduleDepartContent">
-                Посмотреть расписание
-            </button>
-
-            <div class="collapse" id="scheduleDepartContent">
-                <table class="table table-hover">
-                    <thead>
-                        <tr>
-                            <th>Время</th>
-                            <th>Номер рейса</th>
-                            <th>Компания</th>
-                            <th>Судно</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {%for hour, hour_flights in table_content_dep.items()%}
-                        <tr>
-                            <td colspan="4">{{ hour }}:00 - {{hour + 1}}:00</td>
-                        </tr>
-                        {%for flight in hour_flights%}
-                        <tr>
-                            {%for col in flight%}
-                            <td>{{col}}</td>
-                            {%endfor%}
-                        </tr>
-                        {%endfor%}
-                        {%endfor%}
-                    </tbody>
-                </table>
-            </div>
-        </div>
-    </div>
+    {{ flight_section(
+        'Все рейсы', 'allFlightsGraph', 'scheduleAllContent',
+        data.data_all,
+        'Всего самолетов за час:', ['rgba(75, 192, 192, 0.2)', 'rgba(75, 192, 192, 1)'],
+        ['Время', 'Номер рейса', 'Компания', 'Тип', 'Судно'], table_content_all,
+        filter_id='filterAllFlights', direction_column=3
+    ) }}
+    {{ flight_section(
+        'Прилетающие рейсы', 'activityChart2', 'scheduleAriveContent',
+        data.data_arr,
+        'Прилетающих самолетов за час', ['rgba(255, 99, 132, 0.2)', 'rgba(255, 99, 132, 1)'],
+        ['Время', 'Номер рейса', 'Компания', 'Судно'], table_content_arr,
+        filter_id='filterArrivingFlights'
+    ) }}
+    {{ flight_section(
+        'Улетающие рейсы', 'activityChart3', 'scheduleDepartContent',
+        data.data_dep,
+        'Улетающих самолетов за час', ['rgba(255, 205, 86, 0.2)', 'rgba(255, 205, 86, 1)'],
+        ['Время', 'Номер рейса', 'Компания', 'Судно'], table_content_dep,
+        filter_id='filterDepartingFlights'
+    ) }}
 </div>
 
 <script>
     // Filters
-
+    let companies = {{ companies|safe }};
+    for (let i = 0; i < companies.length; i++) {
+        const company = companies[i];
+        
+    }
 
     // Charts
-    let data_all = JSON.parse('{{ data.data_all }}');
-    let data_dep = JSON.parse('{{ data.data_dep }}');
-    let data_arr = JSON.parse('{{ data.data_arr }}');
-    // All Flights bar Chart
-    let maxYScale = Math.max(...data_all) + 1;
-    let AllFlightsGraphCanvas = document.getElementById('allFlightsGraph')
-    let allFlightsGraphCtx = AllFlightsGraphCanvas.getContext('2d');
-    let allFlightsGraph = new Chart(allFlightsGraphCtx, {
-        type: 'bar',
-        data: {
-            labels: ['00:00', '01:00', '02:00', '03:00', '04:00', '05:00', '06:00', '07:00', '08:00', '09:00', '10:00', '11:00', '12:00', '13:00', '14:00', '15:00', '16:00', '17:00', '18:00', '19:00', '20:00', '21:00', '22:00', '23:00'],
-            datasets: [{
-                label: 'Всего самолетов за час:',
-                data: data_all,
-                backgroundColor: 'rgba(75, 192, 192, 0.2)',
-                borderColor: 'rgba(75, 192, 192, 1)',
-                borderWidth: 1
-            }]
-        },
-
-        options: {
-            responsive: true,
-            scales: {
-                y: {
-                    beginAtZero: true,
-                    stacked: true,
-                    min: 0,
-                    max: maxYScale,
-                    ticks: {
-                        stepSize: 1
-                    }
-
-                },
-                x: {
-                    beginAtZero: true,
-                    stacked: true
-                }
+    const hourLabels = Array.from({ length: 24 }, (_, hour) => `${String(hour).padStart(2, '0')}:00`);
+    document.querySelectorAll('canvas[data-chart-values]').forEach(canvas => {
+        const values = JSON.parse(canvas.dataset.chartValues);
+        const colors = JSON.parse(canvas.dataset.chartColors);
+        const maxYScale = Math.max(...values) + 1;
+        new Chart(canvas.getContext('2d'), {
+            type: 'bar',
+            data: {
+                labels: hourLabels,
+                datasets: [{
+                    label: canvas.dataset.chartLabel,
+                    data: values,
+                    backgroundColor: colors[0],
+                    borderColor: colors[1],
+                    borderWidth: 1
+                }]
             },
-        }
-    });
-
-
-    // Activity 2 bar Chart
-    maxYScale = Math.max(...data_arr) + 1
-    let ctxActivity2 = document.getElementById('activityChart2').getContext('2d');
-    let activityChart2 = new Chart(ctxActivity2, {
-        type: 'bar',
-        data: {
-            labels: ['00:00', '01:00', '02:00', '03:00', '04:00', '05:00', '06:00', '07:00', '08:00', '09:00', '10:00', '11:00', '12:00', '13:00', '14:00', '15:00', '16:00', '17:00', '18:00', '19:00', '20:00', '21:00', '22:00', '23:00'],
-            datasets: [{
-                label: 'Прилетающих самолетов за час',
-                data: data_arr,
-                backgroundColor: 'rgba(255, 99, 132, 0.2)',
-                borderColor: 'rgba(255, 99, 132, 1)',
-                borderWidth: 1
-            }]
-        },
-        options: {
-            responsive: true,
-            scales: {
-                y: {
-                    beginAtZero: true,
-                    stacked: true,
-                    min: 0,
-                    max: maxYScale,
-                    ticks: {
-                        stepSize: 1
+            options: {
+                responsive: true,
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        stacked: true,
+                        min: 0,
+                        max: maxYScale,
+                        ticks: {
+                            stepSize: 1
+                        }
+                    },
+                    x: {
+                        beginAtZero: true,
+                        stacked: true
                     }
-
-                },
-                x: {
-                    beginAtZero: true,
-                    stacked: true
                 }
             }
-        }
-    });
-
-    // Activity 3 bar Chart
-    maxYScale = Math.max(...data_dep) + 1
-    let ctxActivity3 = document.getElementById('activityChart3').getContext('2d');
-    let activityChart3 = new Chart(ctxActivity3, {
-        type: 'bar',
-        data: {
-            labels: ['00:00', '01:00', '02:00', '03:00', '04:00', '05:00', '06:00', '07:00', '08:00', '09:00', '10:00', '11:00', '12:00', '13:00', '14:00', '15:00', '16:00', '17:00', '18:00', '19:00', '20:00', '21:00', '22:00', '23:00'],
-            datasets: [{
-                label: 'Улетающих самолетов за час',
-                data: data_dep,
-                backgroundColor: 'rgba(255, 205, 86, 0.2)',
-                borderColor: 'rgba(255, 205, 86, 1)',
-                borderWidth: 1
-            }]
-        },
-        options: {
-            responsive: true,
-            scales: {
-                y: {
-                    beginAtZero: true,
-                    stacked: true,
-                    min: 0,
-                    max: maxYScale,
-                    ticks: {
-                        stepSize: 1
-                    }
-
-                },
-                x: {
-                    beginAtZero: true,
-                    stacked: true
-                }
-            }
-        }
+        });
     });
 </script>
 {% endblock %}
