@@ -44,12 +44,15 @@ def main():
 
         all_flights = s.query(Flights). \
             filter(Flights.et_date == day_to_seek, Flights.airport_iata == airport_to_seek). \
-            with_entities(Flights.et_time, Flights.number, Flights.is_depart, Flights.company, Flights.vessel_model). \
-            order_by(Flights.et_time)
+            with_entities(Flights.et_time, Flights.number, Flights.is_depart, Flights.company, Flights.vessel_model)
 
         if all_flights.count() > 0:
+            companies_list = [i[0] for i in all_flights.with_entities(Flights.company).distinct()]
+            companies_list.sort()
+
             depart_fights = all_flights.filter(Flights.is_depart == True)
             arrive_flights = all_flights.filter(Flights.is_depart == False)
+            all_flights = all_flights.order_by(Flights.et_time)
             count_by_hours_all = []
             count_by_hours_dep = []
             count_by_hours_arr = []
@@ -85,6 +88,7 @@ def main():
             current_app.logger.info("Main page returned in %s sec" % format(time.time() - start_time, '.2f'))
             return render_template("index.html",
                                    title=f"Самолеты в {airport_to_seek}",
+                                   companies=json.dumps(companies_list),
                                    data=data,
                                    table_content_all=table_content_all,
                                    table_content_dep=table_content_dep,
