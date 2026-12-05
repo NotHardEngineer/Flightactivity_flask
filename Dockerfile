@@ -1,7 +1,7 @@
-FROM python:3.10
+FROM python:3.14
 
 WORKDIR /app-dev
-COPY requirements.txt requirements.txt
+COPY app/requirements.txt requirements.txt
 # install google chrome
 RUN apt-get install -y wget
 RUN wget -q https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb
@@ -17,7 +17,7 @@ ENV PYTHONUNBUFFERED=1
 
 RUN pip install -r requirements.txt
 
-COPY . .
+COPY ./app .
 
 
 CMD ["gunicorn", "-b", "0.0.0.0:5000", "wsgi:app", "--reload"]

@@ -1,6 +1,6 @@
 services:
   db:
-    image: postgres:latest
+    image: postgres:18
     environment:
       - POSTGRES_USER=postgres
       - POSTGRES_PASSWORD=pass
@@ -19,4 +19,4 @@ services:
     networks:
       - default
     volumes:
-      - .:/app-dev
+      - ./app:/app-dev

@@ -1,0 +1,278 @@
+{% extends 'base.html' %}
+
+{% macro flight_section(title, chart_id, schedule_id, chart_values, chart_label, chart_colors, table_headers, table_content, filter_id=None, direction_column=-1) %}
+<div class="row justify-content-center">
+    <div class="col-md-8 col-lg-6 col-sm-12">
+        <div class="d-flex justify-content-between align-items-center">
+            <h2>{{ title }}</h2>
+            {% if filter_id %}
+            <button class="btn btn-outline-primary" type="button" data-bs-toggle="collapse" data-bs-target="#{{ filter_id }}">
+                <i class="bi bi-filter"></i>
+            </button>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+{% if filter_id %}
+<div class="row justify-content-center">
+    <div class="col-md-8 col-lg-6 col-sm-12">
+        <div class="collapse flight-filter" id="{{ filter_id }}"
+            data-table-id="{{ schedule_id }}"
+            data-chart-id="{{ chart_id }}">
+            <div class="row g-2 mb-2">
+                <div class="col-6">
+                    <button class="btn btn-outline-secondary w-100" type="button" data-company-action="select-all">
+                        Выбрать все
+                    </button>
+                </div>
+                <div class="col-6">
+                    <button class="btn btn-outline-secondary w-100" type="button" data-company-action="clear-all">
+                        Снять все
+                    </button>
+                </div>
+            </div>
+            <div class="flight-company-options row row-cols-1 row-cols-md-2 g-2"
+                role="group" aria-label="Фильтр по компаниям"></div>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<div class="row justify-content-center">
+    <div class="col-md-8 col-lg-6 col-sm-12">
+        <canvas id="{{ chart_id }}" width="400" height="200"
+            data-chart-values="{{ chart_values|tojson|forceescape }}"
+            data-chart-label="{{ chart_label }}"
+            data-chart-colors="{{ chart_colors|tojson|forceescape }}"></canvas>
+    </div>
+</div>
+
+<div class="row justify-content-center">
+    <div class="d-grid col-md-8 col-lg-6 col-sm-12 text-center">
+        <button class="btn btn-outline-primary" type="button" data-bs-toggle="collapse" data-bs-target="#{{ schedule_id }}">
+            Посмотреть расписание
+        </button>
+
+        <div class="collapse" id="{{ schedule_id }}">
+            <table class="table table-hover">
+                <thead>
+                    <tr>
+                        {% for header in table_headers %}
+                        <th>{{ header }}</th>
+                        {% endfor %}
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for hour, hour_flights in table_content.items() %}
+                    <tr>
+                        <td colspan="{{ table_headers|length }}">{{ hour }}:00 - {{ hour + 1 }}:00</td>
+                    </tr>
+                    {% for flight in hour_flights %}
+                    <tr>
+                        {% for col in flight %}
+                        <td>
+                            {% if loop.index0 == direction_column %}
+                            {{ col.replace('True', 'Вылет').replace('False', 'Прилет') }}
+                            {% elif loop.index0 == 2 %}
+                            {{ col|title }}
+                            {% else %}
+                            {{ col }}
+                            {% endif %}
+                        </td>
+                        {% endfor %}
+                    </tr>
+                    {% endfor %}
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endmacro %}
+
+{% block content %}
+<div class="container-fluid">
+
+    <div class="row text-center justify-content-center">
+        <div class="col-md-8 col-lg-6 col-sm-12">
+            <h1>Рейсы за {{date_for_show}}</h1>
+        </div>
+    </div>
+
+    {{ flight_section(
+        'Все рейсы', 'allFlightsGraph', 'scheduleAllContent',
+        data.data_all,
+        'Всего самолетов за час:', ['rgba(75, 192, 192, 0.2)', 'rgba(75, 192, 192, 1)'],
+        ['Время', 'Номер рейса', 'Компания', 'Тип', 'Судно'], table_content_all,
+        filter_id='filterAllFlights', direction_column=3
+    ) }}
+    {{ flight_section(
+        'Прилетающие рейсы', 'activityChart2', 'scheduleAriveContent',
+        data.data_arr,
+        'Прилетающих самолетов за час', ['rgba(255, 99, 132, 0.2)', 'rgba(255, 99, 132, 1)'],
+        ['Время', 'Номер рейса', 'Компания', 'Судно'], table_content_arr,
+        filter_id='filterArrivingFlights'
+    ) }}
+    {{ flight_section(
+        'Улетающие рейсы', 'activityChart3', 'scheduleDepartContent',
+        data.data_dep,
+        'Улетающих самолетов за час', ['rgba(255, 205, 86, 0.2)', 'rgba(255, 205, 86, 1)'],
+        ['Время', 'Номер рейса', 'Компания', 'Судно'], table_content_dep,
+        filter_id='filterDepartingFlights'
+    ) }}
+</div>
+
+<script>
+    // Charts
+    const hourLabels = Array.from({ length: 24 }, (_, hour) => `${String(hour).padStart(2, '0')}:00`);
+    const chartsById = new Map();
+    document.querySelectorAll('canvas[data-chart-values]').forEach(canvas => {
+        const values = JSON.parse(canvas.dataset.chartValues);
+        const colors = JSON.parse(canvas.dataset.chartColors);
+        const maxYScale = Math.max(...values) + 1;
+        const chart = new Chart(canvas.getContext('2d'), {
+            type: 'bar',
+            data: {
+                labels: hourLabels,
+                datasets: [{
+                    label: canvas.dataset.chartLabel,
+                    data: values,
+                    backgroundColor: colors[0],
+                    borderColor: colors[1],
+                    borderWidth: 1
+                }]
+            },
+            options: {
+                responsive: true,
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        stacked: true,
+                        min: 0,
+                        max: maxYScale,
+                        ticks: {
+                            stepSize: 1
+                        }
+                    },
+                    x: {
+                        beginAtZero: true,
+                        stacked: true
+                    }
+                }
+            }
+        });
+        chartsById.set(canvas.id, chart);
+    });
+
+    // Company filters
+    document.querySelectorAll('.flight-filter').forEach(filter => {
+        const tableContainer = document.getElementById(filter.dataset.tableId);
+        const table = tableContainer ? tableContainer.querySelector('table') : null;
+        const chart = chartsById.get(filter.dataset.chartId);
+        const options = filter.querySelector('.flight-company-options');
+        const selectAllButton = filter.querySelector('[data-company-action="select-all"]');
+        const clearAllButton = filter.querySelector('[data-company-action="clear-all"]');
+
+        if (!table || !chart || !options || !selectAllButton || !clearAllButton || !table.tBodies.length) {
+            throw new Error(`Could not initialize company filter "${filter.id}"`);
+        }
+
+        const companyCounts = new Map();
+        const flightRows = [];
+        const hourRows = new Map();
+
+        for (const row of table.tBodies[0].rows) {
+            if (row.cells.length === 1) {
+                const hourMatch = row.cells[0].textContent.trim().match(/^(\d{1,2}):00\s*-/);
+                if (!hourMatch) {
+                    throw new Error(`Invalid hour row in company filter "${filter.id}"`);
+                }
+                hourRows.set(Number(hourMatch[1]), row);
+                continue;
+            }
+
+            if (row.cells.length <= 2) {
+                throw new Error(`Invalid flight row in company filter "${filter.id}"`);
+            }
+
+            const timeMatch = row.cells[0].textContent.trim().match(/^([01]\d|2[0-3]):[0-5]\d$/);
+            if (!timeMatch) {
+                throw new Error(`Invalid flight time in company filter "${filter.id}"`);
+            }
+
+            const company = row.cells[2].textContent.trim();
+            const hour = Number(timeMatch[1]);
+            flightRows.push({ row, company, hour });
+            companyCounts.set(company, (companyCounts.get(company) || 0) + 1);
+        }
+
+        const sortedCompanies = Array.from(companyCounts.entries()).sort((first, second) =>
+            second[1] - first[1] || first[0].localeCompare(second[0], 'ru')
+        );
+        const checkboxes = [];
+
+        sortedCompanies.forEach(([company], index) => {
+            const wrapper = document.createElement('div');
+            wrapper.classList.add('form-check', 'col');
+
+            const checkbox = document.createElement('input');
+            checkbox.classList.add('form-check-input');
+            checkbox.type = 'checkbox';
+            checkbox.id = `${filter.id}-company-${index}`;
+            checkbox.value = company;
+            checkbox.checked = true;
+
+            const label = document.createElement('label');
+            label.classList.add('form-check-label');
+            label.htmlFor = checkbox.id;
+            label.textContent = company || '(без названия)';
+
+            wrapper.appendChild(checkbox);
+            wrapper.appendChild(label);
+            options.appendChild(wrapper);
+            checkboxes.push(checkbox);
+        });
+
+        const updateFilteredFlights = () => {
+            const selectedCompanies = new Set(
+                checkboxes.filter(checkbox => checkbox.checked).map(checkbox => checkbox.value)
+            );
+            const allCompaniesSelected = selectedCompanies.size === checkboxes.length;
+            const hourlyCounts = Array(24).fill(0);
+
+            flightRows.forEach(({ row, company, hour }) => {
+                const isVisible = selectedCompanies.has(company);
+                row.hidden = !isVisible;
+                if (isVisible) {
+                    hourlyCounts[hour] += 1;
+                }
+            });
+
+            hourRows.forEach((row, hour) => {
+                row.hidden = !allCompaniesSelected && hourlyCounts[hour] === 0;
+            });
+
+            chart.data.datasets[0].data = hourlyCounts;
+            chart.options.scales.y.max = Math.max(...hourlyCounts) + 1;
+            chart.update();
+        };
+
+        checkboxes.forEach(checkbox => {
+            checkbox.addEventListener('change', updateFilteredFlights);
+        });
+
+        const setAllCompaniesChecked = checked => {
+            checkboxes.forEach(checkbox => {
+                checkbox.checked = checked;
+            });
+            updateFilteredFlights();
+        };
+
+        selectAllButton.disabled = checkboxes.length === 0;
+        clearAllButton.disabled = checkboxes.length === 0;
+        selectAllButton.addEventListener('click', () => setAllCompaniesChecked(true));
+        clearAllButton.addEventListener('click', () => setAllCompaniesChecked(false));
+    });
+</script>
+{% endblock %}
