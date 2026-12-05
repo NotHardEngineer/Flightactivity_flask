@@ -32,7 +32,8 @@
                     </button>
                 </div>
             </div>
-            <div class="flight-company-options" role="group" aria-label="Фильтр по компаниям"></div>
+            <div class="flight-company-options row row-cols-1 row-cols-md-2 g-2"
+                role="group" aria-label="Фильтр по компаниям"></div>
         </div>
     </div>
 </div>
@@ -70,7 +71,15 @@
                     {% for flight in hour_flights %}
                     <tr>
                         {% for col in flight %}
-                        <td>{% if loop.index0 == direction_column %}{{ col.replace('True', 'Вылет').replace('False', 'Прилет') }}{% else %}{{ col }}{% endif %}</td>
+                        <td>
+                            {% if loop.index0 == direction_column %}
+                            {{ col.replace('True', 'Вылет').replace('False', 'Прилет') }}
+                            {% elif loop.index0 == 2 %}
+                            {{ col|title }}
+                            {% else %}
+                            {{ col }}
+                            {% endif %}
+                        </td>
                         {% endfor %}
                     </tr>
                     {% endfor %}
@@ -205,7 +214,7 @@
 
         sortedCompanies.forEach(([company], index) => {
             const wrapper = document.createElement('div');
-            wrapper.classList.add('form-check');
+            wrapper.classList.add('form-check', 'col');
 
             const checkbox = document.createElement('input');
             checkbox.classList.add('form-check-input');
